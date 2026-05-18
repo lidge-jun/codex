@@ -46,7 +46,7 @@ pub fn create_create_goal_tool() -> ToolSpec {
         name: CREATE_GOAL_TOOL_NAME.to_string(),
         description: format!(
             r#"Create a goal only when explicitly requested by the user or system/developer instructions; do not infer goals from ordinary tasks.
-Set token_budget only when an explicit token budget is requested. Fails if a goal exists; use {UPDATE_GOAL_TOOL_NAME} only for status."#
+Set token_budget only when an explicit token budget is requested. Fails if a goal already exists. Use {UPDATE_GOAL_TOOL_NAME} only to mark the existing goal complete or blocked. To change the objective, ask the user to run /goal edit. To discard the existing goal before starting a different one, ask the user to run /goal clear or /goal reset first; do not try to replace a goal with create_goal."#
         ),
         strict: false,
         defer_loading: None,

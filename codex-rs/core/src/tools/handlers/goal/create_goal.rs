@@ -64,7 +64,7 @@ impl ToolExecutor<ToolInvocation> for CreateGoalHandler {
                     .any(|cause| cause.to_string().contains("already has a goal"))
                 {
                     FunctionCallError::RespondToModel(
-                        "cannot create a new goal because this thread already has a goal; use update_goal only when the existing goal is complete"
+                        "cannot create a new goal because this thread already has a goal. Use update_goal only when the existing goal is achieved or genuinely blocked. To change the objective, ask the user to run /goal edit. To discard the existing goal before starting a different one, ask the user to run /goal clear or /goal reset, then set the new goal."
                             .to_string(),
                     )
                 } else {

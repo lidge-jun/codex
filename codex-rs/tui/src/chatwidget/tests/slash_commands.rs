@@ -721,6 +721,7 @@ async fn bare_goal_slash_command_drains_pending_submission_state() {
 async fn goal_control_slash_commands_emit_goal_events() {
     let cases = [
         ("/goal clear", None),
+        ("/goal reset", None),
         ("/goal pause", Some(AppThreadGoalStatus::Paused)),
         ("/goal resume", Some(AppThreadGoalStatus::Active)),
     ];

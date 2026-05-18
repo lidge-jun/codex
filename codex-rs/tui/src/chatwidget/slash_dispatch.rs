@@ -655,7 +655,7 @@ impl ChatWidget {
                     SetStatus(AppThreadGoalStatus),
                 }
                 let control_command = match trimmed.to_ascii_lowercase().as_str() {
-                    "clear" => Some(GoalControlCommand::Clear),
+                    "clear" | "reset" => Some(GoalControlCommand::Clear),
                     "edit" => {
                         self.app_event_tx.send(AppEvent::OpenThreadGoalEditor {
                             thread_id: self.thread_id,

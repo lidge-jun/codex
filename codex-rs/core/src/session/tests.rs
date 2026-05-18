@@ -9567,7 +9567,7 @@ async fn create_goal_tool_rejects_existing_goal() {
     };
     assert_eq!(
         output,
-        "cannot create a new goal because this thread already has a goal; use update_goal only when the existing goal is complete"
+        "cannot create a new goal because this thread already has a goal. Use update_goal only when the existing goal is achieved or genuinely blocked. To change the objective, ask the user to run /goal edit. To discard the existing goal before starting a different one, ask the user to run /goal clear or /goal reset, then set the new goal."
     );
 
     let goal = session

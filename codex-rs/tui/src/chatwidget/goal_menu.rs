@@ -102,12 +102,14 @@ fn goal_summary_lines(goal: &AppThreadGoal) -> Vec<Line<'static>> {
         ]));
     }
     let command_hint = match goal.status {
-        AppThreadGoalStatus::Active => "Commands: /goal edit, /goal pause, /goal clear",
+        AppThreadGoalStatus::Active => "Commands: /goal edit, /goal pause, /goal clear/reset",
         AppThreadGoalStatus::Paused
         | AppThreadGoalStatus::Blocked
-        | AppThreadGoalStatus::UsageLimited => "Commands: /goal edit, /goal resume, /goal clear",
+        | AppThreadGoalStatus::UsageLimited => {
+            "Commands: /goal edit, /goal resume, /goal clear/reset"
+        }
         AppThreadGoalStatus::BudgetLimited | AppThreadGoalStatus::Complete => {
-            "Commands: /goal edit, /goal clear"
+            "Commands: /goal edit, /goal clear/reset"
         }
     };
     lines.push(Line::default());
