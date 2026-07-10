@@ -1174,7 +1174,14 @@ impl MultiAgentV2Config {
             )),
             multi_agent_mode_hint_text: None,
             tool_namespace: Some(DEFAULT_MULTI_AGENT_V2_TOOL_NAMESPACE.to_string()),
-            hide_spawn_agent_metadata: true,
+            // Expose spawn_agent metadata (model / reasoning_effort / agent_type /
+            // service_tier) by default. Hiding it regresses the v1 UX: agents on the
+            // v2 surface see no `model` property in the schema and wrongly report
+            // that sub-agent models cannot be selected, even though the runtime
+            // parses and applies the override on fresh (`fork_turns = "none"`) and
+            // partial-fork spawns. Users who want the slimmer schema can still opt
+            // in via `features.multi_agent_v2.hide_spawn_agent_metadata = true`.
+            hide_spawn_agent_metadata: false,
             non_code_mode_only: true,
         }
     }

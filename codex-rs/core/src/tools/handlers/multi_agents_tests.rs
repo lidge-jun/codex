@@ -416,7 +416,7 @@ async fn multi_agent_v2_spawn_fork_turns_all_rejects_agent_type_override() {
         ))
         .await
         .err()
-        .expect("fork_turns=all should reject agent_type overrides");
+        .expect("explicit fork_turns=all should reject an agent_type override on its own");
 
     assert_eq!(
         err,
@@ -427,7 +427,7 @@ async fn multi_agent_v2_spawn_fork_turns_all_rejects_agent_type_override() {
 }
 
 #[tokio::test]
-async fn multi_agent_v2_spawn_defaults_to_full_fork_and_rejects_child_model_overrides() {
+async fn multi_agent_v2_spawn_with_overrides_and_omitted_fork_turns_is_a_fresh_spawn() {
     let (mut session, mut turn) = make_session_and_context().await;
     let manager = thread_manager();
     let root = manager
@@ -443,7 +443,7 @@ async fn multi_agent_v2_spawn_defaults_to_full_fork_and_rejects_child_model_over
         .expect("test config should allow feature update");
     set_turn_config(&mut turn, config);
 
-    let err = SpawnAgentHandlerV2::default()
+    let output = SpawnAgentHandlerV2::default()
         .handle(invocation(
             Arc::new(session),
             Arc::new(turn),
@@ -451,17 +451,70 @@ async fn multi_agent_v2_spawn_defaults_to_full_fork_and_rejects_child_model_over
             function_payload(json!({
                 "message": "inspect this repo",
                 "task_name": "fork_context_v2",
-                "model": "gpt-5-child-override",
+                "model": "gpt-5.4",
                 "reasoning_effort": "low"
             })),
         ))
         .await
+        .expect("omitted fork_turns with overrides should fall back to a fresh spawn");
+    let (content, _) = expect_text_output(output);
+    let result: serde_json::Value =
+        serde_json::from_str(&content).expect("spawn_agent result should be json");
+    assert_eq!(result["task_name"], "/root/fork_context_v2");
+    let agent_id = manager
+        .captured_ops()
+        .into_iter()
+        .map(|(thread_id, _)| thread_id)
+        .find(|thread_id| *thread_id != root.thread_id)
+        .expect("spawned agent should receive an op");
+    let snapshot = manager
+        .get_thread(agent_id)
+        .await
+        .expect("spawned agent thread should exist")
+        .config_snapshot()
+        .await;
+    assert_eq!(snapshot.model, "gpt-5.4");
+    assert_eq!(snapshot.reasoning_effort, Some(ReasoningEffort::Low));
+}
+
+#[tokio::test]
+async fn multi_agent_v2_spawn_blank_fork_turns_keeps_full_fork_and_rejects_overrides() {
+    let (mut session, mut turn) = make_session_and_context().await;
+    let manager = thread_manager();
+    let root = manager
+        .start_thread((*turn.config).clone())
+        .await
+        .expect("root thread should start");
+    session.services.agent_control = manager.agent_control();
+    session.thread_id = root.thread_id;
+    let mut config = (*turn.config).clone();
+    config
+        .features
+        .enable(Feature::MultiAgentV2)
+        .expect("test config should allow feature update");
+    set_turn_config(&mut turn, config);
+
+    // A blank fork_turns is EXPLICIT input, not omission: it keeps the legacy
+    // full-history default and therefore still rejects overrides.
+    let err = SpawnAgentHandlerV2::default()
+        .handle(invocation(
+            Arc::new(session),
+            Arc::new(turn),
+            "spawn_agent",
+            function_payload(json!({
+                "message": "inspect this repo",
+                "task_name": "blank_fork_turns",
+                "model": "gpt-5.4",
+                "fork_turns": "   "
+            })),
+        ))
+        .await
         .err()
-        .expect("default full fork should reject child model overrides");
+        .expect("blank fork_turns should keep the full-history default and reject overrides");
 
     assert_eq!(
         err,
-            FunctionCallError::RespondToModel(
+        FunctionCallError::RespondToModel(
             "Full-history forked agents inherit the parent agent type, model, and reasoning effort; omit agent_type, model, and reasoning_effort, or spawn without a full-history fork.".to_string(),
         )
     );
@@ -1172,7 +1225,8 @@ async fn multi_agent_v2_spawn_returns_path_and_send_message_accepts_relative_pat
     let spawn_result: SpawnAgentResult =
         serde_json::from_str(&content).expect("spawn result should parse");
     assert_eq!(spawn_result.task_name, "/root/test_process");
-    assert_eq!(spawn_result.nickname, None);
+    // Metadata is exposed by default, so the nickname is included in the result.
+    assert!(spawn_result.nickname.is_some());
 
     let child_thread_id = session
         .services
@@ -2275,7 +2329,8 @@ async fn multi_agent_v2_spawn_omits_agent_id_when_named() {
 
     assert!(result.get("agent_id").is_none());
     assert_eq!(result["task_name"], "/root/test_process");
-    assert!(result.get("nickname").is_none());
+    // Metadata is exposed by default, so the nickname is included in the result.
+    assert!(result.get("nickname").is_some());
     assert_eq!(success, Some(true));
 }
 
@@ -2536,7 +2591,8 @@ async fn multi_agent_v2_spawn_agent_ignores_configured_max_depth() {
     let result: SpawnAgentResult =
         serde_json::from_str(&content).expect("spawn_agent result should be json");
     assert_eq!(result.task_name, "/root/parent/child");
-    assert_eq!(result.nickname, None);
+    // Metadata is exposed by default, so the nickname is included in the result.
+    assert!(result.nickname.is_some());
     assert_eq!(success, Some(true));
 }
 

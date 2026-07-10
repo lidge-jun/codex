@@ -196,12 +196,26 @@ impl SpawnAgentArgs {
             ));
         }
 
-        let fork_turns = self
-            .fork_turns
-            .as_deref()
-            .map(str::trim)
-            .filter(|fork_turns| !fork_turns.is_empty())
-            .unwrap_or("all");
+        let fork_turns = match self.fork_turns.as_deref().map(str::trim) {
+            // TRULY omitted fork_turns defaults to a full-history fork, EXCEPT when
+            // the caller also asks for an agent_type/model/reasoning_effort override:
+            // a full fork rejects those, so an implicit default would turn every
+            // "spawn a <model> sub-agent" request into an error unless the model knew
+            // to pass fork_turns explicitly. Matching v1's fresh-spawn UX, an override
+            // with UNSTATED fork intent gets a fresh (no-context) spawn instead. Any
+            // EXPLICIT fork_turns (including "all" and blank strings, which keep the
+            // legacy full-history default) preserves the inherit-everything contract
+            // and still rejects overrides on a full fork.
+            None => {
+                if self.has_spawn_overrides() {
+                    "none"
+                } else {
+                    "all"
+                }
+            }
+            Some("") => "all",
+            Some(fork_turns) => fork_turns,
+        };
 
         if fork_turns.eq_ignore_ascii_case("none") {
             return Ok(None);
@@ -222,6 +236,15 @@ impl SpawnAgentArgs {
         }
 
         Ok(Some(SpawnAgentForkMode::LastNTurns(last_n_turns)))
+    }
+
+    fn has_spawn_overrides(&self) -> bool {
+        let has_role = self
+            .agent_type
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|role| !role.is_empty());
+        has_role || self.model.is_some() || self.reasoning_effort.is_some()
     }
 }
 
